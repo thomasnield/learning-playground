@@ -279,6 +279,25 @@ main{max-width:960px;margin:0 auto;padding:22px 16px 30px}
 </section>
 
 <style>
+.fcard{background:var(--soft);border-radius:28px;padding:22px 16px;margin:4px auto 16px;max-width:520px;min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;box-shadow:0 6px 0 var(--line)}
+.fcw{display:flex;flex-wrap:wrap;justify-content:center;font-size:clamp(64px,18vw,104px);font-weight:700;line-height:1.1}
+.fcw button{padding:0 2px;border-radius:14px;color:var(--c,var(--ink))}
+.fcw button:active{background:var(--card)}
+.fcw .sil{opacity:.35}
+#fcPic{font-size:clamp(56px,15vw,84px);line-height:1}
+.fchint{font-size:15px;margin:0}
+</style>
+<section class="pan" id="p-flash" hidden>
+  <h2>Flash cards</h2>
+  <p class="lead">Read the word out loud. Stuck? Tap a letter to hear its sound. Then flip the card to check.</p>
+  <div class="lv" id="fcLv"><button data-v="short">Short words</button><button data-v="blends">Blends</button><button data-v="digraph">sh ch th ck</button><button data-v="magic">Magic e</button><button data-v="sight">Sight words</button></div>
+  <div class="fcard" aria-live="polite"><div class="fcw rd" id="fcWord"></div><div id="fcBack" hidden><div id="fcPic"></div></div><p class="fchint" id="fcHint"></p></div>
+  <div class="row" id="fcFront"><button class="chunk go" id="fcFlip" style="--c:var(--purple)">Flip it</button></div>
+  <div class="row" id="fcRate" hidden><button class="chunk go" id="fcGot" style="--c:var(--green)">I read it! ⭐</button><button class="chunk go" id="fcAgain" style="--c:var(--orange)">Practice again</button></div>
+  <div class="row"><button class="spk" id="fcHear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Hear it</button></div>
+</section>
+
+<style>
 .gstat{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:22px}
 .gstat div{background:var(--soft);border-radius:18px;padding:12px 14px}
 .gstat b{display:block;font-size:36px;line-height:1.1}
@@ -381,7 +400,9 @@ async function play(...ids){if(!armed)return null;stopAll();const my=++tok,c=act
  if(!c||bs.some(b=>b===null)){say(...ids.filter(i=>typeof i==='string').map(txt));return null}
  let t=c.currentTime+.04;const st=[];
  bs.forEach((b,i)=>{if(typeof b==='number'){t+=b/1000;return}const s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(t);srcs.push(s);st.push({id:ids[i],at:(t-c.currentTime)*1000});t+=b.duration+.1});
- return st}
+ st.end=(t-c.currentTime)*1000;return st}
+// move on once the spoken clips have finished, plus a short pause; fb is the wait (ms) when device speech is used instead
+function after(p,ok,fn,fb){Promise.resolve(p).then(st=>setTimeout(()=>{if(ok())fn()},st?st.end+900:fb))}
 
 // ---------- sound effects and rewards
 function tone(fs,d=.12,type='triangle',vol=.18){try{const a=actx();if(!a)return;const t=a.currentTime;fs.forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain(),s=t+i*d;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(vol,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+d*1.8);o.connect(g).connect(a.destination);o.start(s);o.stop(s+d*2)})}catch(e){}}
@@ -406,7 +427,7 @@ const mark=(w,l)=>{const i=w.indexOf(l);return i<0?esc(w):`${esc(w.slice(0,i))}<
 const markAt=(w,p)=>`${esc(w.slice(0,p))}<span class="hi">${esc(w[p])}</span>${esc(w.slice(p+1))}`;
 
 // ---------- home and navigation
-const GAMES=[['letters','Letter sounds','Aa','🍎','Hear every letter and sound',0],['match','Big and little','Gg','🔠','Match capital and small letters',1],['detective','Sound detective','?ig','🔍','First, middle and last sounds',2],['rhyme','Rhyme time','-at','🎵','Find words that rhyme',3],['families','Word families','-un','🏠','Build words that share an ending',4],['blend','Blend it','c·a·t','🧩','Slide sounds into words',5],['spell','Spell it','_ _ _','✏️','Spell words sound by sound',0],['magic','Magic e','a_e','🪄','Cap becomes cape',4],['sight','Sight words','the','👀','Words to know by heart',2],['read','Read it','Aa.','📖','Read short sentences',1]];
+const GAMES=[['letters','Letter sounds','Aa','🍎','Hear every letter and sound',0],['match','Big and little','Gg','🔠','Match capital and small letters',1],['detective','Sound detective','?ig','🔍','First, middle and last sounds',2],['rhyme','Rhyme time','-at','🎵','Find words that rhyme',3],['families','Word families','-un','🏠','Build words that share an ending',4],['blend','Blend it','c·a·t','🧩','Slide sounds into words',5],['spell','Spell it','_ _ _','✏️','Spell words sound by sound',0],['magic','Magic e','a_e','🪄','Cap becomes cape',4],['sight','Sight words','the','👀','Words to know by heart',2],['read','Read it','Aa.','📖','Read short sentences',1],['flash','Flash cards','cat','🃏','Read a word out loud',5]];
 const TITLE=Object.fromEntries([...GAMES.map(g=>[g[0],g[1]]),['grown','For grown-ups']]);
 $('cards').innerHTML=GAMES.map(([id,t,gl,em,sub,c])=>`<button class="card chunk" data-go="${id}" style="--c:${C[c]}"><span class="gl"><span class="rd">${gl}</span><i>${em}</i></span><b>${t}</b><small>${sub}</small></button>`).join('')+`<button class="card chunk gu" data-go="grown"><span class="gl"><span>📊</span></span><b>For grown-ups</b><small>Progress and what to practice</small></button>`;
 $('cards').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.go,true)});
@@ -598,6 +619,31 @@ $('rdCh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
  else{b.classList.add('no');bump(b,'shake');miss('sent:'+rdCur);play('p-try')}});
 $('rdSkip').addEventListener('click',()=>rdNew(true));
 ENTER.read=s=>{if(rdCur==null)rdNew(false);if(s)play('p-whichPic')};
+
+// ---------- flash cards: read the word out loud, flip to check
+// tiles: [text, sound clip id or null]; magic e words use the vowel's name and a silent e
+const fcTiles=g=>g.map(x=>[x,'s-'+x]);
+const fcMagic=w=>[...w].map((c,i)=>i===1?[c,'n-'+c]:i===3?[c,null]:[c,'s-'+c]);
+const FC={short:D.CVC.map(([w,e])=>({w,e,t:fcTiles([...w])})),blends:D.BLENDS.map(([w,e])=>({w,e,t:fcTiles([...w])})),
+ digraph:D.DIGW.map(([g,e])=>({w:g.join(''),e,t:fcTiles(g)})),
+ magic:D.MAGIC.flatMap(([s,se,l,le])=>[{w:s,e:se,t:fcTiles([...s])},{w:l,e:le,t:fcMagic(l)}]),
+ sight:D.SIGHT.map(w=>({w,e:'',t:null,sight:1}))};
+const fcKey=it=>(it.sight?'sight:':'word:')+it.w;
+let fcCur=null,fcBusy=false;
+function fcNew(){const lv=levels($('fcLv'),'flash','short',fcNew),list=FC[lv]||FC.short;fcCur=pickW(list,fcKey,fcCur);fcBusy=false;const it=fcCur;
+ $('fcWord').innerHTML=it.t?it.t.map(([x,sid])=>sid?`<button data-s="${sid}" style="--c:${gColor(x)}" aria-label="sound of ${esc(x)}">${esc(x)}</button>`:`<span class="sil">${esc(x)}</span>`).join(''):`<span>${esc(it.w)}</span>`;
+ $('fcHint').textContent=it.t?'Tap a letter to hear its sound.':'A sight word: you know it by heart.';
+ $('fcBack').hidden=true;$('fcFront').hidden=false;$('fcRate').hidden=true;bump($('fcWord'));
+ pre('w-'+wid(it.w),'p-yes',...(it.t||[]).map(x=>x[1]).filter(Boolean))}
+function fcFlip(){if(!fcCur)return;$('fcPic').textContent=fcCur.e||'🔊';$('fcBack').hidden=false;$('fcFront').hidden=true;$('fcRate').hidden=false;
+ $('fcHint').textContent=`Did you read “${fcCur.w}”?`;bump($('fcBack'));play('w-'+wid(fcCur.w))}
+$('fcWord').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;bump(b);play(b.dataset.s)});
+$('fcFlip').addEventListener('click',fcFlip);
+$('fcHear').addEventListener('click',()=>fcCur&&play('w-'+wid(fcCur.w)));
+$('fcGot').addEventListener('click',()=>{if(fcBusy)return;fcBusy=true;const it=fcCur;good('flash',fcKey(it));after(play('p-yes'),()=>S.tab==='flash'&&fcCur===it,fcNew,1200)});
+// "practice again" is the child's own call, so no oops sound: it just comes back sooner
+$('fcAgain').addEventListener('click',()=>{if(fcBusy)return;const k=fcKey(fcCur);S.miss[k]=(S.miss[k]||0)+1;save();fcNew()});
+ENTER.flash=()=>{if(!fcCur)fcNew()};
 
 // ---------- grown-ups page
 function label(k){const[t,...r]=k.split(':'),v=r.join(':');
